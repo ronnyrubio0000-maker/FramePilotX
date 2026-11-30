@@ -45,6 +45,14 @@ jobs:
           echo "Proyecto en: $dir"
           ls -la "$dir"
 
+      # Arreglo: Settings.ACTION_NOTIFICATION_SETTINGS no existe en Android.
+      # Se reemplaza por ACTION_APP_NOTIFICATION_SETTINGS (ajustes de notificaciones de la app).
+      - name: Corregir ACTION_NOTIFICATION_SETTINGS
+        run: |
+          sed -i 's#Intent(AndroidSettings.ACTION_NOTIFICATION_SETTINGS)#Intent(AndroidSettings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(AndroidSettings.EXTRA_APP_PACKAGE, ctx.packageName)#' \
+            "$PROJECT_DIR/app/src/main/java/com/framepilotx/launcher/ui/OtherScreens.kt"
+          grep -n "NOTIFICATION_SETTINGS" "$PROJECT_DIR/app/src/main/java/com/framepilotx/launcher/ui/OtherScreens.kt"
+
       # ubuntu-latest ya trae el Android SDK instalado; solo aceptamos licencias
       - name: Aceptar licencias del Android SDK
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
