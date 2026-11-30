@@ -23,32 +23,14 @@ jobs:
           distribution: 'temurin'
 
       - name: Setup Android SDK
-        run: |
-          # Instalar commandlinetools
-          mkdir -p $HOME/android-sdk/cmdline-tools
-          cd $HOME/android-sdk/cmdline-tools
-          curl -sL https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o cmdtools.zip
-          unzip -q cmdtools.zip
-          mv cmdline-tools latest
-          
-          # Variables de entorno
-          echo "ANDROID_HOME=$HOME/android-sdk" >> $GITHUB_ENV
-          echo "ANDROID_SDK_ROOT=$HOME/android-sdk" >> $GITHUB_ENV
-          echo "$HOME/android-sdk/cmdline-tools/latest/bin" >> $GITHUB_PATH
-          echo "$HOME/android-sdk/platform-tools" >> $GITHUB_PATH
-          
-          # Aceptar licencias e instalar componentes necesarios
-          yes | $HOME/android-sdk/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null || true
-          $HOME/android-sdk/cmdline-tools/latest/bin/sdkmanager \
-            "platform-tools" \
-            "platforms;android-34" \
-            "build-tools;34.0.0"
+        uses: android-actions/setup-android@v3
 
       - name: Show repo content
         run: |
-          echo "=== Contenido de la raíz ==="
+          echo "=== Contenido de la raíz del repositorio ==="
           ls -lah
-          echo "=== ZIPs encontrados ==="
+          echo ""
+          echo "=== Buscando archivos ZIP ==="
           find . -name "*.zip" || true
 
       - name: Find and unzip source
@@ -56,7 +38,8 @@ jobs:
           ZIP_FILE=$(find . -maxdepth 1 -name "*.zip" | head -n 1)
           
           if [ -z "$ZIP_FILE" ]; then
-            echo "❌ No se encontró ningún .zip en la raíz del repositorio"
+            echo "❌ ERROR: No se encontró ningún archivo .zip en la raíz del repositorio"
+            echo "Asegúrate de haber subido el ZIP junto al .github/"
             exit 1
           fi
           
@@ -64,21 +47,29 @@ jobs:
           mkdir -p extracted
           unzip -o "$ZIP_FILE" -d extracted
           
-          # Si se creó subcarpeta FramePilotX/
+          echo "=== Contenido después de descomprimir ==="
+          find extracted -maxdepth 3 -type d
+          ls -la extracted/
+          
+          # Si se creó una subcarpeta (FramePilotX/), subir su contenido
           if [ -d extracted/FramePilotX ]; then
+            echo "Moviendo contenido de extracted/FramePilotX a extracted/"
             shopt -s dotglob
-            mv extracted/FramePilotX/* extracted/ || true
+            mv extracted/FramePilotX/* extracted/ 2>/dev/null || true
             rmdir extracted/FramePilotX 2>/dev/null || true
           fi
           
-          echo "=== Contenido final ==="
+          echo "=== Contenido final en extracted/ ==="
           ls -la extracted/
           
           if [ ! -f extracted/gradlew ]; then
-            echo "❌ No se encontró gradlew"
-            find extracted -type f | head -40
+            echo "❌ ERROR: No se encontró gradlew después de descomprimir"
+            echo "Estructura incorrecta del ZIP"
+            find extracted -type f | head -30
             exit 1
           fi
+          
+          echo "✅ gradlew encontrado correctamente"
 
       - name: Grant execute permission for gradlew
         working-directory: extracted
@@ -98,4 +89,4 @@ jobs:
       - name: Show APK info
         run: |
           ls -lh extracted/app/build/outputs/apk/debug/
-          echo "✅ APK generado"
+          echo "✅ APK generado correctamente"
