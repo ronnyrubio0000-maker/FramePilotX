@@ -25,28 +25,51 @@ jobs:
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
 
+      - name: Show repo content
+        run: |
+          echo "=== Contenido de la raíz del repositorio ==="
+          ls -lah
+          echo ""
+          echo "=== Buscando archivos ZIP ==="
+          find . -name "*.zip" || true
+
       - name: Find and unzip source
         run: |
-          # Busca cualquier ZIP en la raíz del repo
           ZIP_FILE=$(find . -maxdepth 1 -name "*.zip" | head -n 1)
           
           if [ -z "$ZIP_FILE" ]; then
-            echo "❌ No se encontró ningún archivo .zip en la raíz del repositorio"
+            echo "❌ ERROR: No se encontró ningún archivo .zip en la raíz del repositorio"
+            echo "Asegúrate de haber subido el ZIP junto al .github/"
             exit 1
           fi
           
           echo "✅ ZIP encontrado: $ZIP_FILE"
-          unzip -q "$ZIP_FILE" -d extracted
+          mkdir -p extracted
+          unzip -o "$ZIP_FILE" -d extracted
           
-          # Si al descomprimir se creó una carpeta (ej: FramePilotX/), entrar en ella
+          echo "=== Contenido después de descomprimir ==="
+          find extracted -maxdepth 3 -type d
+          ls -la extracted/
+          
+          # Si se creó una subcarpeta (FramePilotX/), subir su contenido
           if [ -d extracted/FramePilotX ]; then
+            echo "Moviendo contenido de extracted/FramePilotX a extracted/"
+            shopt -s dotglob
             mv extracted/FramePilotX/* extracted/ 2>/dev/null || true
-            mv extracted/FramePilotX/.* extracted/ 2>/dev/null || true
             rmdir extracted/FramePilotX 2>/dev/null || true
           fi
           
-          echo "Contenido descomprimido:"
+          echo "=== Contenido final en extracted/ ==="
           ls -la extracted/
+          
+          if [ ! -f extracted/gradlew ]; then
+            echo "❌ ERROR: No se encontró gradlew después de descomprimir"
+            echo "Estructura incorrecta del ZIP"
+            find extracted -type f | head -30
+            exit 1
+          fi
+          
+          echo "✅ gradlew encontrado correctamente"
 
       - name: Grant execute permission for gradlew
         working-directory: extracted
